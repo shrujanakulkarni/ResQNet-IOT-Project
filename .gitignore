@@ -1,0 +1,23 @@
+node_modules/
+.env
+data/sessions/
+# Logs
+*.log
+logs/
+
+# Generated CSV recordings
+*.csv
+
+# Private certificates and keys
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Temporary files
+*.tmp
+*.bak
+
+# System files
+.DS_Store
+Thumbs.db

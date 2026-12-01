@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResQNet | AIoT Disaster Response Command Centre</title>
+
+    <link rel="stylesheet" href="style.css">
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+
+    <!-- ============================================================
+         FRONTEND-ONLY LOCAL DEMO-ACCESS GATE
+         ============================================================ -->
+    <div id="loginGate" class="login-gate" role="dialog" aria-modal="true" aria-labelledby="loginHeading">
+        <div class="login-shell">
+            <div class="login-hero">
+                <div class="login-brand">
+                    <div class="brand-mark" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 2L3 7v6c0 5.25 3.84 9.74 9 11 5.16-1.26 9-5.75 9-11V7l-9-5z"/>
+                            <path d="M8 13l2.5 2.5L16 10"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="login-brand-name">ResQNet</div>
+                        <div class="login-brand-tag">AIoT DISASTER RESPONSE</div>
+                    </div>
+                </div>
+
+                <div class="login-hero-copy">
+                    <p class="eyebrow">FAULT-TOLERANT SENSOR MESH</p>
+                    <h1 id="loginHeading">ResQNet Command Centre</h1>
+                    <p>Intelligent Disaster Monitoring &amp; Rescue Prioritization</p>
+                    <p style="margin-top: 12px; font-size: 12.5px; color: var(--muted);">
+                        Real-time ESP32 telemetry across ESP-NOW and EMQX MQTT for zone-wise Weighted Activity Evidence Score monitoring, MPU6050 disturbance detection, and rescue priority control.
+                    </p>
+                </div>
+
+                <div class="login-telemetry-preview">
+                    <div class="preview-row">
+                        <span>Mesh Architecture</span>
+                        <strong>N1 + N2 ─ESP-NOW─▶ N3 Gateway</strong>
+                    </div>
+                    <div class="preview-row">
+                        <span>Broker &amp; Live Link</span>
+                        <strong>EMQX Cloud · Socket.IO</strong>
+                    </div>
+                    <div class="preview-row">
+                        <span>Live Telemetry Stream</span>
+                        <strong id="gateTelemetryHint">Active in background</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div class="login-form-pane">
+                <span class="gate-pill">LOCAL DEMO-ACCESS GATE · FRONTEND ONLY</span>
+                <h2>Operator Access</h2>
+                <p class="login-sub">Sign in locally to open the command centre interface.</p>
+
+                <form id="loginForm" novalidate>
+                    <div class="form-group">
+                        <label for="loginUsername">Email or Operator Username</label>
+                        <div class="input-wrap">
+                            <input
+                                type="text"
+                                id="loginUsername"
+                                name="username"
+                                autocomplete="username"
+                                placeholder="e.g., rescue.lead@resqnet.local or operator01"
+                                required
+                            >
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="loginPassword">Access Passcode</label>
+                        <div class="input-wrap">
+                            <input
+                                type="password"
+                                id="loginPassword"
+                                name="password"
+                                class="has-toggle"
+                                autocomplete="current-password"
+                                placeholder="Enter any local session passcode (min 4 chars)"
+                                required
+                            >
+                            <button type="button" id="togglePassword" class="toggle-pass-btn" aria-label="Show password">
+                                Show
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="form-options">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="rememberOperator">
+                            <span>Remember operator ID</span>
+                        </label>
+                        <button type="button" id="fillDemoOperator" class="text-link-btn">
+                            Fill demo operator
+                        </button>
+                    </div>
+
+                    <div id="loginError" class="login-error hidden" role="alert"></div>
+
+                    <button type="submit" id="loginSubmitBtn" class="primary-btn">
+                        Enter Command Centre
+                    </button>
+                </form>
+
+                <div class="auth-disclaimer">
+                    <strong>Security Notice:</strong> The existing Node.js backend (<code>server.js</code>) does not provide authentication endpoints. This form is a <strong>local frontend demo-access gate</strong> only (not secure authentication). Passwords are never hardcoded or stored in <code>localStorage</code>; real user authentication requires backend support.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         MAIN COMMAND CENTRE SHELL
+         ============================================================ -->
+    <div class="app-container">
+
+        <!-- Sidebar -->
+        <aside id="appSidebar" class="sidebar">
+            <div class="brand">
+                <div class="brand-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 2L3 7v6c0 5.25 3.84 9.74 9 11 5.16-1.26 9-5.75 9-11V7l-9-5z"/>
+                        <path d="M8 13l2.5 2.5L16 10"/>
+                    </svg>
+                </div>
+                <div>
+                    <h2>ResQNet</h2>
+                    <span>DISASTER RESPONSE</span>
+                </div>
+            </div>
+
+            <div class="nav-section-label">Command Navigation</div>
+            <nav class="sidebar-nav" aria-label="Main navigation">
+                <button type="button" class="nav-item active" data-view="dashboard">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="7" height="7" rx="1"/>
+                        <rect x="14" y="3" width="7" height="7" rx="1"/>
+                        <rect x="3" y="14" width="7" height="7" rx="1"/>
+                        <rect x="14" y="14" width="7" height="7" rx="1"/>
+                    </svg>
+                    <span>Dashboard</span>
+                    <span class="nav-badge">LIVE</span>
+                </button>
+
+                <button type="button" class="nav-item" data-view="simulation">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 21h18"/>
+                        <path d="M5 21V7l7-4 7 4v14"/>
+                        <path d="M9 21v-4h6v4"/>
+                        <path d="M9 10h1M14 10h1M9 14h1M14 14h1"/>
+                    </svg>
+                    <span>Building Simulation</span>
+                    <span class="nav-badge">3D TWIN</span>
+                </button>
+
+                <button type="button" class="nav-item" data-view="about">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="9"/>
+                        <path d="M12 16v-4"/>
+                        <path d="M12 8h.01"/>
+                    </svg>
+                    <span>About ResQNet</span>
+                </button>
+
+                <button type="button" class="nav-item" data-view="architecture">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="2" y="3" width="6" height="6" rx="1"/>
+                        <rect x="16" y="3" width="6" height="6" rx="1"/>
+                        <rect x="9" y="15" width="6" height="6" rx="1"/>
+                        <path d="M5 9v3h14V9M12 12v3"/>
+                    </svg>
+                    <span>System Architecture</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <div class="operator-card">
+                    <div class="operator-meta">
+                        <div class="operator-role">Demo Gate Session</div>
+                        <div class="operator-name" id="activeOperatorName">Operator</div>
+                    </div>
+                </div>
+
+                <button type="button" id="logoutBtn" class="logout-btn">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                        <polyline points="16 17 21 12 16 7"/>
+                        <line x1="21" y1="12" x2="9" y2="12"/>
+                    </svg>
+                    <span>Logout</span>
+                </button>
+
+                <div class="sidebar-footer">
+                    <span class="status-dot"></span>
+                    <span>Socket.IO + EMQX Bridge</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main content -->
+        <main class="main-content">
+
+            <button type="button" id="mobileMenuBtn" class="mobile-menu-btn">
+                ☰ Menu
+            </button>
+
+            <header class="topbar">
+                <div>
+                    <p class="eyebrow" id="pageEyebrow">AIOT DISASTER MONITORING SYSTEM</p>
+                    <h1 id="pageTitle">Command Centre</h1>
+                    <p class="subtitle" id="pageSubtitle">Real-time sensor monitoring, Weighted Activity Evidence Score fusion, and rescue prioritization</p>
+                </div>
+
+                <div class="topbar-right">
+                    <span id="globalModeChip" class="mode-chip">LIVE MODE</span>
+                    <div class="system-status">
+                        <span class="status-dot"></span>
+                        <span id="systemStatus">Connecting...</span>
+                        <span class="status-divider"></span>
+                        <span id="backendStatus">MQTT: Checking...</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- ====================================================
+                 VIEW 1: LIVE DASHBOARD (EXISTING FUNCTIONALITY PRESERVED)
+                 ==================================================== -->
+            <div id="view-dashboard" class="view-panel active">
+
+                <!-- Overview -->
+                <section id="overview">
+                    <div class="section-heading">
+                        <h2>System Overview</h2>
+                        <span class="live-label">LIVE MONITORING</span>
+                    </div>
+
+                    <div class="overview-grid">
+                        <div class="metric-card">
+                            <p>Total Nodes</p>
+                            <h2>03</h2>
+                            <span>Configured zones (N1, N2, N3)</span>
+                        </div>
+
+                        <div class="metric-card">
+                            <p>Online Nodes</p>
+                            <h2 id="onlineNodes">--</h2>
+                            <span>Packet timeout &le; 5000 ms</span>
+                        </div>
+
+                        <div class="metric-card">
+                            <p>Offline Nodes</p>
+                            <h2 id="offlineNodes">--</h2>
+                            <span>Excluded from priority if offline</span>
+                        </div>
+
+                        <div class="metric-card priority-card">
+                            <p>Current Priority</p>
+                            <h2 id="rescuePriority">--</h2>
+                            <span>Highest Weighted Activity Evidence Score</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Quick Digital Twin Strip -->
+                <div class="twin-launch-strip">
+                    <div class="twin-launch-copy">
+                        <h3>Interactive Multi-Storey Building Digital Twin</h3>
+                        <p>Visualize Floor 1 (N1), Floor 2 (N2), and Floor 3 Gateway (N3) driven directly by live Socket.IO telemetry—or inspect isolated demo scenarios.</p>
+                    </div>
+                    <button type="button" class="secondary-btn" data-jump-view="simulation">
+                        Open Building Simulation →
+                    </button>
+                </div>
+
+                <!-- Nodes -->
+                <section id="nodes">
+                    <div class="section-heading">
+                        <h2>Sensor Node Monitoring</h2>
+                        <span class="muted">Three monitored zones · Live MQTT telemetry</span>
+                    </div>
+
+                    <div class="node-grid">
+                        <div class="node-card" id="nodeCard1">
+                            <div class="node-heading">
+                                <h3>Node 01</h3>
+                                <div class="node-badges">
+                                    <span class="priority-tag">PRIORITY</span>
+                                    <span id="node1Status" class="node-status">WAITING</span>
+                                </div>
+                            </div>
+                            <p class="zone-name">Zone 01 · ESP-NOW Leaf Node (Floor 1)</p>
+                            <div class="sensor-list">
+                                <p>PIR Motion <strong id="n1pir">--</strong></p>
+                                <p>Vibration (SW-420) <strong id="n1vibration">--</strong></p>
+                                <p>Sound Activity <strong id="n1sound">--</strong></p>
+                                <p>Microphone Peak <strong id="n1mic">--</strong></p>
+                                <p>Activity Evidence Score <strong id="n1score">--</strong></p>
+                            </div>
+                            <div class="score-meter">
+                                <div class="score-meter-head">
+                                    <span>EMA Smoothed (0–100)</span>
+                                    <span id="n1levelBadge" class="activity-badge">WAITING</span>
+                                </div>
+                                <div class="score-track">
+                                    <div id="n1scoreBar" class="score-fill"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="node-card" id="nodeCard2">
+                            <div class="node-heading">
+                                <h3>Node 02</h3>
+                                <div class="node-badges">
+                                    <span class="priority-tag">PRIORITY</span>
+                                    <span id="node2Status" class="node-status">WAITING</span>
+                                </div>
+                            </div>
+                            <p class="zone-name">Zone 02 · ESP-NOW Leaf Node (Floor 2)</p>
+                            <div class="sensor-list">
+                                <p>PIR Motion <strong id="n2pir">--</strong></p>
+                                <p>Vibration (SW-420) <strong id="n2vibration">--</strong></p>
+                                <p>Sound Activity <strong id="n2sound">--</strong></p>
+                                <p>Microphone Peak <strong id="n2mic">--</strong></p>
+                                <p>Activity Evidence Score <strong id="n2score">--</strong></p>
+                            </div>
+                            <div class="score-meter">
+                                <div class="score-meter-head">
+                                    <span>EMA Smoothed (0–100)</span>
+                                    <span id="n2levelBadge" class="activity-badge">WAITING</span>
+                                </div>
+                                <div class="score-track">
+                                    <div id="n2scoreBar" class="score-fill"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="node-card" id="nodeCard3">
+                            <div class="node-heading">
+                                <h3>Node 03</h3>
+                                <div class="node-badges">
+                                    <span class="priority-tag">PRIORITY</span>
+                                    <span id="node3Status" class="node-status">WAITING</span>
+                                </div>
+                            </div>
+                            <p class="zone-name">Zone 03 · Gateway + MPU6050 (Floor 3)</p>
+                            <div class="sensor-list">
+                                <p>PIR Motion <strong id="n3pir">--</strong></p>
+                                <p>Vibration (SW-420) <strong id="n3vibration">--</strong></p>
+                                <p>Sound Activity <strong id="n3sound">--</strong></p>
+                                <p>Microphone Peak <strong id="n3mic">--</strong></p>
+                                <p>Activity Evidence Score <strong id="n3score">--</strong></p>
+                                <p>MPU Delta G <strong id="n3mpuDelta">--</strong></p>
+                                <p>Possible Event <strong id="n3mpuEvent">--</strong></p>
+                            </div>
+                            <div class="score-meter">
+                                <div class="score-meter-head">
+                                    <span>EMA Smoothed (0–100)</span>
+                                    <span id="n3levelBadge" class="activity-badge">WAITING</span>
+                                </div>
+                                <div class="score-track">
+                                    <div id="n3scoreBar" class="score-fill"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Priority -->
+                <section id="priority">
+                    <div class="section-heading">
+                        <h2>Rescue Priority Analysis</h2>
+                        <span class="muted">Tie-break order: N1 → N2 → N3</span>
+                    </div>
+
+                    <div class="priority-panel">
+                        <div>
+                            <p class="eyebrow">HIGHEST ACTIVITY ZONE</p>
+                            <h2 id="priorityZone">Awaiting Data</h2>
+                            <p class="muted">Based on Node 3 EMA-smoothed Weighted Activity Evidence Scores</p>
+                        </div>
+                        <div class="priority-score">
+                            <span>Weighted Activity Evidence Score</span>
+                            <h2 id="priorityScore">--</h2>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- EMERGENCY RESPONSE CONTROL -->
+                <section id="emergency">
+                    <div class="section-heading">
+                        <h2>Emergency Response Control</h2>
+                        <span class="muted">Automatic MPU6050 trigger &amp; manual activation</span>
+                    </div>
+
+                    <div class="emergency-panel">
+                        <div class="emergency-copy">
+                            <span id="emergencyBadge" class="emergency-badge standby">
+                                STANDBY
+                            </span>
+
+                            <h2 id="emergencyTitle">System in standby</h2>
+
+                            <p id="emergencyMessage">
+                                Automatic MPU disturbance monitoring is active.
+                                Use manual activation if required.
+                            </p>
+
+                            <div class="emergency-meta">
+                                <p>Activation Source:
+                                    <strong id="emergencySource">NONE</strong>
+                                </p>
+                                <p>Current Priority:
+                                    <strong id="emergencyPriority">NONE</strong>
+                                </p>
+                                <p>Buzzer Status:
+                                    <strong id="buzzerState">OFF</strong>
+                                </p>
+                            </div>
+
+                            <p class="emergency-note">
+                                OK means the rescue team has acknowledged the current priority alert.
+                                It does not mean the rescue is completed (re-arms after 8 minutes if unchanged).
+                            </p>
+                        </div>
+
+                        <div class="emergency-actions">
+                            <button id="activateEmergency" class="activate-btn">
+                                ACTIVATE EMERGENCY
+                            </button>
+
+                            <button id="acknowledgePriority" class="ack-btn" disabled>
+                                OK — ACKNOWLEDGE PRIORITY
+                            </button>
+
+                            <button id="clearEmergency" class="clear-btn" disabled>
+                                CLEAR EMERGENCY
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SESSION RECORDING -->
+                <section id="sessions">
+                    <div class="section-heading">
+                        <h2>Experiment Session</h2>
+                        <span class="muted">CSV data logging to data/sessions</span>
+                    </div>
+
+                    <div class="session-panel">
+                        <div class="session-info">
+                            <div class="record-indicator" id="recordIndicator"></div>
+                            <div>
+                                <h3 id="recordStatus">Recording Stopped</h3>
+                                <p id="sessionMessage">Ready to start a new experiment</p>
+                            </div>
+                        </div>
+
+                        <div class="session-actions">
+                            <button id="startRecording" class="start-btn">
+                                ● Start Recording
+                            </button>
+
+                            <button id="stopRecording" class="stop-btn" disabled>
+                                ■ Stop Recording
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Analytics -->
+                <section id="analytics">
+                    <div class="section-heading">
+                        <h2>Live Activity Analytics</h2>
+                        <span class="muted">Weighted Activity Evidence Score over time</span>
+                    </div>
+
+                    <div class="chart-card">
+                        <canvas id="activityChart"></canvas>
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- ====================================================
+                 VIEW 2: INTERACTIVE BUILDING DIGITAL TWIN
+                 ==================================================== -->
+            <div id="view-simulation" class="view-panel">
+                <div id="simModeBar" class="sim-mode-bar">
+                    <div class="sim-mode-status">
+                        <span id="simModePill" class="sim-mode-pill">LIVE MODE</span>
+                        <div>
+                            <strong id="simModeTitle" style="font-size: 13.5px;">Connected to Real Hardware Telemetry</strong>
+                            <p id="simModeDesc" class="muted" style="font-size: 11.5px;">
+                                Building zones reflect live Socket.IO updates from Node 3 via EMQX MQTT.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="sim-mode-actions">
+                        <button type="button" id="toggleDemoModeBtn" class="demo-toggle-btn">
+                            Switch to Demo Mode
+                        </button>
+                        <button type="button" id="exitDemoModeBtn" class="exit-demo-btn hidden">
+                            Exit Demo Mode → Return to Live
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Demo-only scenario selector (strictly isolated) -->
+                <div id="demoScenariosBar" class="demo-scenarios-bar hidden">
+                    <div>
+                        <strong style="color: #fbbf24; font-size: 12.5px;">DEMO DATA SCENARIOS (ISOLATED SANDBOX)</strong>
+                        <p class="muted" style="font-size: 11px;">
+                            Simulated readings only. Never overwrites live data, never publishes to MQTT, never triggers ESP32 nodes.
+                        </p>
+                    </div>
+                    <div class="demo-scenario-buttons">
+                        <button type="button" class="scenario-btn active" data-scenario="standby">Standby</button>
+                        <button type="button" class="scenario-btn" data-scenario="n2-activity">N2 Activity</button>
+                        <button type="button" class="scenario-btn" data-scenario="tie-break">Tie N1=N2 (70)</button>
+                        <button type="button" class="scenario-btn" data-scenario="mpu-emergency">MPU Event + N3</button>
+                        <button type="button" class="scenario-btn" data-scenario="n1-offline">N1 Timeout Offline</button>
+                    </div>
+                </div>
+
+                <div class="sim-workspace">
+                    <div id="buildingStage" class="building-stage">
+                        <div id="demoWatermark" class="demo-watermark hidden">DEMO DATA</div>
+
+                        <div class="stage-hud-top">
+                            <div>
+                                <p class="eyebrow" style="margin-bottom: 2px;">MULTI-STOREY STRUCTURAL DIGITAL TWIN</p>
+                                <strong style="font-size: 14px;">Partially Collapsed Reinforced Concrete Block · Zones 01–03</strong>
+                            </div>
+                            <div class="stage-legend">
+                                <span class="legend-item"><span class="legend-dot" style="background: var(--green);"></span>Online</span>
+                                <span class="legend-item"><span class="legend-dot" style="background: var(--rose);"></span>Offline</span>
+                                <span class="legend-item"><span class="legend-dot" style="background: var(--amber);"></span>Priority Node</span>
+                                <span class="legend-item"><span class="legend-dot" style="background: var(--red);"></span>Emergency / Buzzer</span>
+                            </div>
+                        </div>
+
+                        <!-- Detailed Isometric / Architectural 3D Damaged Building SVG -->
+                        <svg id="buildingTwinSvg" class="building-svg" viewBox="0 0 900 620" role="img" aria-label="Interactive 3D multi-storey damaged building digital twin with Node 1, Node 2, and Node 3 sensor zones">
+                            <defs>
+                                <linearGradient id="skyGlow" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="#0b172e"/>
+                                    <stop offset="100%" stop-color="#050a14"/>
+                                </linearGradient>
+                                <linearGradient id="concreteFront" x1="0" y1="0" x2="1" y2="1">
+                                    <stop offset="0%" stop-color="#27364f"/>
+                                    <stop offset="100%" stop-color="#172235"/>
+                                </linearGradient>
+                                <linearGradient id="concreteSide" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="#1a263a"/>
+                                    <stop offset="100%" stop-color="#0f1726"/>
+                                </linearGradient>
+                                <linearGradient id="slabTop" x1="0" y1="0" x2="1" y2="0">
+                                    <stop offset="0%" stop-color="#334663"/>
+                                    <stop offset="100%" stop-color="#223149"/>
+                                </linearGradient>
+                                <linearGradient id="emergencyWash" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="rgba(239,68,68,0.22)"/>
+                                    <stop offset="100%" stop-color="rgba(239,68,68,0.03)"/>
+                                </linearGradient>
+                                <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
+                                    <feDropShadow dx="0" dy="14" stdDeviation="12" flood-color="#000" flood-opacity="0.65"/>
+                                </filter>
+                                <filter id="cyanGlow" x="-40%" y="-40%" width="180%" height="180%">
+                                    <feGaussianBlur stdDeviation="4" result="blur"/>
+                                    <feMerge>
+                                        <feMergeNode in="blur"/>
+                                        <feMergeNode in="SourceGraphic"/>
+                                    </feMerge>
+                                </filter>
+                            </defs>
+
+                            <!-- Ground Plane & Technical Grid -->
+                            <rect width="900" height="620" rx="14" fill="url(#skyGlow)"/>
+                            <g stroke="rgba(34,211,238,0.08)" stroke-width="1">
+                                <path d="M80 510 L450 380 L820 510 L450 605 Z" fill="rgba(15,25,45,0.65)"/>
+                                <line x1="170" y1="533" x2="540" y2="403"/>
+                                <line x1="265" y1="557" x2="635" y2="427"/>
+                                <line x1="360" y1="581" x2="730" y2="451"/>
+                                <line x1="265" y1="445" x2="635" y2="557"/>
+                                <line x1="360" y1="412" x2="730" y2="524"/>
+                            </g>
+
+                            <!-- Emergency ambient overlay -->
+                            <rect id="twinEmergencyOverlay" width="900" height="620" rx="14" fill="url(#emergencyWash)" opacity="0"/>
+
+                            <!-- Building Cast Shadow -->
+                            <polygon points="210,510 450,420 710,505 460,590" fill="rgba(0,0,0,0.52)"/>
+
+                            <!-- ================= FLOOR 1 (ZONE 01 · N1) ================= -->
+                            <g id="floor1Group" filter="url(#softShadow)">
+                                <!-- Left Isometric Wall -->
+                                <polygon points="210,390 450,315 450,435 210,510" fill="url(#concreteFront)" stroke="#475d80" stroke-width="1.5"/>
+                                <!-- Right Isometric Wall -->
+                                <polygon points="450,315 680,390 680,510 450,435" fill="url(#concreteSide)" stroke="#3b4f6e" stroke-width="1.5"/>
+                                <!-- Floor 1 Interior Cutaway Cavity -->
+                                <polygon points="235,405 435,342 435,425 235,488" fill="#0b1322" stroke="#334766" stroke-width="1"/>
+                                <!-- Floor 1 Columns & Rebar Damage -->
+                                <line x1="295" y1="386" x2="295" y2="469" stroke="#3c4f6d" stroke-width="6"/>
+                                <line x1="375" y1="361" x2="375" y2="444" stroke="#3c4f6d" stroke-width="6"/>
+                                <!-- Structural Cracks -->
+                                <polyline points="520,350 538,378 527,400 548,430" fill="none" stroke="#090f1b" stroke-width="2.5"/>
+                                <polyline points="595,380 582,412 602,442" fill="none" stroke="#090f1b" stroke-width="2"/>
+                                <!-- Floor 1 Rubble Pile -->
+                                <polygon points="235,488 295,468 320,482 260,502" fill="#2a3a54" stroke="#465b7d"/>
+                                <polygon points="470,445 535,465 510,482 455,460" fill="#223047" stroke="#3d5070"/>
+                                <!-- Zone 1 Floor Highlight -->
+                                <polygon id="zone1Glow" points="235,405 435,342 435,425 235,488" fill="rgba(34,211,238,0.06)" stroke="rgba(34,211,238,0.25)" stroke-width="1.5"/>
+                            </g>
+
+                            <!-- ================= FLOOR 2 (ZONE 02 · N2) ================= -->
+                            <g id="floor2Group" filter="url(#softShadow)">
+                                <!-- Floor 2 Slab -->
+                                <polygon points="200,278 450,200 690,278 450,358" fill="url(#slabTop)" stroke="#51688f" stroke-width="1.4"/>
+                                <!-- Left Wall (partially breached) -->
+                                <polygon points="210,278 450,203 450,315 210,390" fill="url(#concreteFront)" stroke="#475d80" stroke-width="1.5"/>
+                                <!-- Right Wall (partially collapsed corner) -->
+                                <polygon points="450,203 665,273 665,335 635,348 680,390 450,315" fill="url(#concreteSide)" stroke="#3b4f6e" stroke-width="1.5"/>
+                                <!-- Interior Bay Floor 2 -->
+                                <polygon points="465,222 645,280 645,356 465,298" fill="#0b1322" stroke="#334766" stroke-width="1"/>
+                                <!-- Exposed Rebar -->
+                                <g stroke="#64748b" stroke-width="1.8" stroke-linecap="round">
+                                    <line x1="645" y1="295" x2="672" y2="287"/>
+                                    <line x1="645" y1="306" x2="678" y2="300"/>
+                                    <line x1="645" y1="318" x2="668" y2="314"/>
+                                </g>
+                                <!-- Windows Left Wall -->
+                                <polygon points="245,292 295,276 295,330 245,346" fill="#0c1526" stroke="#3c5273"/>
+                                <polygon points="325,267 375,251 375,305 325,321" fill="#0c1526" stroke="#3c5273"/>
+                                <!-- Zone 2 Highlight -->
+                                <polygon id="zone2Glow" points="465,222 645,280 645,356 465,298" fill="rgba(167,139,250,0.06)" stroke="rgba(167,139,250,0.28)" stroke-width="1.5"/>
+                            </g>
+
+                            <!-- ================= FLOOR 3 (ZONE 03 · N3 GATEWAY + MPU) ================= -->
+                            <g id="floor3Group" filter="url(#softShadow)">
+                                <!-- Floor 3 Slab -->
+                                <polygon points="200,166 450,88 690,166 450,246" fill="url(#slabTop)" stroke="#51688f" stroke-width="1.4"/>
+                                <!-- Left Wall -->
+                                <polygon points="210,166 450,91 450,203 210,278" fill="url(#concreteFront)" stroke="#475d80" stroke-width="1.5"/>
+                                <!-- Right Wall (fractured parapet) -->
+                                <polygon points="450,91 670,163 670,273 450,203" fill="url(#concreteSide)" stroke="#3b4f6e" stroke-width="1.5"/>
+                                <!-- Roof Deck & Damaged Section -->
+                                <polygon points="200,166 450,88 680,163 450,240" fill="none"/>
+                                <polygon points="210,166 450,91 670,163 590,188 530,175 450,203" fill="#2b3d59" stroke="#5b7399" stroke-width="1.4"/>
+                                <!-- Interior Gateway Room -->
+                                <polygon points="245,175 435,116 435,192 245,251" fill="#0b1322" stroke="#334766" stroke-width="1"/>
+                                <!-- Tilted Concrete Slab Debris on Roof -->
+                                <polygon points="510,132 585,155 562,174 495,148" fill="#374b6b" stroke="#627ca3" stroke-width="1.2"/>
+                                <!-- Zone 3 Highlight -->
+                                <polygon id="zone3Glow" points="245,175 435,116 435,192 245,251" fill="rgba(16,185,129,0.06)" stroke="rgba(16,185,129,0.28)" stroke-width="1.5"/>
+                            </g>
+
+                            <!-- ================= ESP-NOW & MQTT WIRELESS LINKS ================= -->
+                            <g id="wirelessMeshLinks">
+                                <!-- N1 -> N3 ESP-NOW -->
+                                <path id="linkN1N3" d="M 335 415 Q 250 295 340 185" fill="none" stroke="#22d3ee" stroke-width="2" stroke-dasharray="6 5" opacity="0.65"/>
+                                <!-- N2 -> N3 ESP-NOW -->
+                                <path id="linkN2N3" d="M 555 288 Q 485 215 340 185" fill="none" stroke="#a78bfa" stroke-width="2" stroke-dasharray="6 5" opacity="0.65"/>
+                                <!-- N3 -> EMQX Wi-Fi Uplink -->
+                                <path id="linkN3Mqtt" d="M 340 165 L 340 72" fill="none" stroke="#10b981" stroke-width="2" stroke-dasharray="4 4" opacity="0.75"/>
+                                <g transform="translate(340, 52)">
+                                    <rect x="-86" y="-16" width="172" height="28" rx="14" fill="rgba(13,22,39,0.92)" stroke="rgba(16,185,129,0.45)"/>
+                                    <text x="0" y="2" text-anchor="middle" fill="#6ee7b7" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700">EMQX MQTT UPLINK</text>
+                                </g>
+                            </g>
+
+                            <!-- ================= INTERACTIVE NODE MARKERS ================= -->
+                            <!-- NODE 1 HOTSPOT (Floor 1) -->
+                            <g id="simNode1" class="sim-node-hotspot" transform="translate(335, 415)" data-sim-node="1">
+                                <circle id="simN1BuzzerRing" class="sim-buzzer-wave hidden" r="24" fill="none" stroke="#ef4444" stroke-width="2.5"/>
+                                <circle id="simN1PriorityRing" class="sim-pulse-ring hidden" r="26" fill="none" stroke="#fbbf24" stroke-width="2.5"/>
+                                <circle id="simN1Halo" r="22" fill="rgba(34,211,238,0.16)" stroke="#22d3ee" stroke-width="2"/>
+                                <circle id="simN1Core" r="13" fill="#0d1627" stroke="#22d3ee" stroke-width="2.5"/>
+                                <text x="0" y="4" text-anchor="middle" fill="#eef4ff" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">N1</text>
+                                <!-- Label Pill -->
+                                <g transform="translate(-145, -18)">
+                                    <rect width="114" height="36" rx="8" fill="rgba(7,13,25,0.92)" stroke="rgba(56,89,134,0.6)"/>
+                                    <text x="10" y="15" fill="#94a3b8" font-size="9.5" font-weight="700">FLOOR 1 · ZONE 01</text>
+                                    <text id="simN1Tag" x="10" y="29" fill="#22d3ee" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700">SCORE --</text>
+                                </g>
+                            </g>
+
+                            <!-- NODE 2 HOTSPOT (Floor 2) -->
+                            <g id="simNode2" class="sim-node-hotspot" transform="translate(555, 288)" data-sim-node="2">
+                                <circle id="simN2BuzzerRing" class="sim-buzzer-wave hidden" r="24" fill="none" stroke="#ef4444" stroke-width="2.5"/>
+                                <circle id="simN2PriorityRing" class="sim-pulse-ring hidden" r="26" fill="none" stroke="#fbbf24" stroke-width="2.5"/>
+                                <circle id="simN2Halo" r="22" fill="rgba(167,139,250,0.16)" stroke="#a78bfa" stroke-width="2"/>
+                                <circle id="simN2Core" r="13" fill="#0d1627" stroke="#a78bfa" stroke-width="2.5"/>
+                                <text x="0" y="4" text-anchor="middle" fill="#eef4ff" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">N2</text>
+                                <!-- Label Pill -->
+                                <g transform="translate(30, -18)">
+                                    <rect width="116" height="36" rx="8" fill="rgba(7,13,25,0.92)" stroke="rgba(56,89,134,0.6)"/>
+                                    <text x="10" y="15" fill="#94a3b8" font-size="9.5" font-weight="700">FLOOR 2 · ZONE 02</text>
+                                    <text id="simN2Tag" x="10" y="29" fill="#a78bfa" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700">SCORE --</text>
+                                </g>
+                            </g>
+
+                            <!-- NODE 3 HOTSPOT (Floor 3 Gateway + MPU6050) -->
+                            <g id="simNode3" class="sim-node-hotspot" transform="translate(340, 185)" data-sim-node="3">
+                                <circle id="simN3BuzzerRing" class="sim-buzzer-wave hidden" r="24" fill="none" stroke="#ef4444" stroke-width="2.5"/>
+                                <circle id="simN3PriorityRing" class="sim-pulse-ring hidden" r="26" fill="none" stroke="#fbbf24" stroke-width="2.5"/>
+                                <circle id="simN3Halo" r="22" fill="rgba(16,185,129,0.18)" stroke="#10b981" stroke-width="2"/>
+                                <circle id="simN3Core" r="13" fill="#0d1627" stroke="#10b981" stroke-width="2.5"/>
+                                <text x="0" y="4" text-anchor="middle" fill="#eef4ff" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">N3</text>
+                                <!-- Label Pill -->
+                                <g transform="translate(-158, -22)">
+                                    <rect width="128" height="44" rx="8" fill="rgba(7,13,25,0.92)" stroke="rgba(56,89,134,0.6)"/>
+                                    <text x="10" y="15" fill="#94a3b8" font-size="9.5" font-weight="700">FLOOR 3 · GATEWAY</text>
+                                    <text id="simN3Tag" x="10" y="29" fill="#34d399" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700">SCORE --</text>
+                                    <text id="simN3MpuTag" x="10" y="40" fill="#7f93b0" font-size="9" font-family="JetBrains Mono, monospace">MPU: --</text>
+                                </g>
+                            </g>
+
+                            <!-- Floor Annotations -->
+                            <text x="28" y="210" fill="#7f93b0" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">LVL 03 · GATEWAY</text>
+                            <text x="28" y="325" fill="#7f93b0" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">LVL 02 · CORRIDOR</text>
+                            <text x="28" y="445" fill="#7f93b0" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">LVL 01 · CAVITY</text>
+                        </svg>
+                    </div>
+
+                    <!-- Inspector Sidebar -->
+                    <aside class="sim-inspector">
+                        <div>
+                            <p class="eyebrow" style="margin-bottom: 6px;">NODE TELEMETRY INSPECTOR</p>
+                            <div class="node-selector-tabs">
+                                <button type="button" class="node-tab-btn active" data-select-node="1">Node 1 (N1)</button>
+                                <button type="button" class="node-tab-btn" data-select-node="2">Node 2 (N2)</button>
+                                <button type="button" class="node-tab-btn" data-select-node="3">Node 3 (N3)</button>
+                            </div>
+                        </div>
+
+                        <div class="inspector-box">
+                            <div class="inspector-header">
+                                <div>
+                                    <h3 id="inspNodeTitle">Node 01 · Zone 01</h3>
+                                    <p id="inspNodeRole" class="muted" style="font-size: 11.5px;">Floor 1 Cavity · ESP-NOW Leaf</p>
+                                </div>
+                                <span id="inspNodeStatus" class="node-status">WAITING</span>
+                            </div>
+
+                            <div class="inspector-kv">
+                                <div class="inspector-kv-row">
+                                    <span>Weighted Activity Score</span>
+                                    <strong id="inspScore">--</strong>
+                                </div>
+                                <div class="inspector-kv-row">
+                                    <span>Activity Classification</span>
+                                    <strong id="inspLevel">--</strong>
+                                </div>
+                                <div class="inspector-kv-row">
+                                    <span>PIR Motion (HC-SR501)</span>
+                                    <strong id="inspPir">--</strong>
+                                </div>
+                                <div class="inspector-kv-row">
+                                    <span>Vibration (SW-420)</span>
+                                    <strong id="inspVib">--</strong>
+                                </div>
+                                <div class="inspector-kv-row">
+                                    <span>Sound Activity (INMP441)</span>
+                                    <strong id="inspSound">--</strong>
+                                </div>
+                                <div class="inspector-kv-row">
+                                    <span>Microphone Peak</span>
+                                    <strong id="inspMic">--</strong>
+                                </div>
+                                <div id="inspMpuRow" class="inspector-kv-row hidden">
+                                    <span>MPU6050 Delta G / Event</span>
+                                    <strong id="inspMpu">--</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="inspector-box">
+                            <p class="eyebrow" style="margin-bottom: 10px;">BUILDING-WIDE PRIORITY &amp; ALERT STATE</p>
+                            <div class="inspector-kv" style="margin-bottom: 14px;">
+                                <div class="inspector-kv-row">
+                                    <span>Current Priority Node</span>
+                                    <strong id="inspGlobalPriority">NONE</strong>
+                                </div>
+                                <div class="inspector-kv-row">
+                                    <span>Emergency Mode</span>
+                                    <strong id="inspEmergency">STANDBY</strong>
+                                </div>
+                                <div class="inspector-kv-row">
+                                    <span>Priority Buzzer / LED</span>
+                                    <strong id="inspBuzzer">OFF</strong>
+                                </div>
+                            </div>
+
+                            <div class="comparison-bars">
+                                <div class="comp-row">
+                                    <strong class="mono">N1</strong>
+                                    <div class="comp-track"><div id="compBar1" class="comp-fill"></div></div>
+                                    <span id="compVal1" class="mono" style="text-align:right;">--</span>
+                                </div>
+                                <div class="comp-row">
+                                    <strong class="mono">N2</strong>
+                                    <div class="comp-track"><div id="compBar2" class="comp-fill"></div></div>
+                                    <span id="compVal2" class="mono" style="text-align:right;">--</span>
+                                </div>
+                                <div class="comp-row">
+                                    <strong class="mono">N3</strong>
+                                    <div class="comp-track"><div id="compBar3" class="comp-fill"></div></div>
+                                    <span id="compVal3" class="mono" style="text-align:right;">--</span>
+                                </div>
+                            </div>
+                            <p class="muted" style="font-size: 11px; margin-top: 10px;">
+                                Hardware note: LED &amp; buzzer indicators reflect confirmed Node 3 MQTT emergency state (`emergency_active`, `buzzer_active`, `acknowledged`).
+                            </p>
+                        </div>
+                    </aside>
+                </div>
+            </div>
+
+            <!-- ====================================================
+                 VIEW 3: ABOUT RESQNET (DETAILED TECHNICAL & SCIENTIFIC GUIDE)
+                 ==================================================== -->
+            <div id="view-about" class="view-panel">
+                <div class="about-hero">
+                    <span class="section-tag">AIoT Research Prototype Documentation</span>
+                    <h2>ResQNet: AIoT-Based Fault-Tolerant Network for Disaster Survivor Detection and Rescue</h2>
+                    <p>
+                        ResQNet is a multi-node ESP32 sensor network prototype engineered to assist emergency responders by monitoring structural zones after a disaster, aggregating motion, vibration, and acoustic peak evidence over ESP-NOW, and prioritizing zones through an MQTT-connected command dashboard.
+                    </p>
+                    <div class="about-toc">
+                        <a class="toc-pill" href="#sec-overview">3.1 Overview</a>
+                        <a class="toc-pill" href="#sec-problem">3.2 Problem Statement</a>
+                        <a class="toc-pill" href="#sec-mechanism">3.3 Working Mechanism</a>
+                        <a class="toc-pill" href="#sec-scoring">3.4 Scoring &amp; Priority</a>
+                        <a class="toc-pill" href="#sec-hardware">3.5 Sensors &amp; Hardware</a>
+                        <a class="toc-pill" href="#sec-comms">3.6 Communication</a>
+                        <a class="toc-pill" href="#sec-emergency">3.7 Emergency Workflow</a>
+                        <a class="toc-pill" href="#sec-stack">3.8 Software Stack</a>
+                        <a class="toc-pill" href="#sec-arch">3.9 Architecture</a>
+                        <a class="toc-pill" href="#sec-limits">3.10 Limitations &amp; Scope</a>
+                    </div>
+                </div>
+
+                <!-- 3.1 Project Overview -->
+                <article id="sec-overview" class="about-card">
+                    <div class="about-card-head">
+                        <h3>3.1 Project Overview</h3>
+                        <span class="section-tag">Mission &amp; Purpose</span>
+                    </div>
+                    <div class="about-grid-2">
+                        <div class="info-box">
+                            <h4>What ResQNet Is</h4>
+                            <p>ResQNet combines three distributed ESP32 nodes (Node 1, Node 2, and Node 3) equipped with PIR motion, vibration, and digital microphone sensors, plus an MPU6050 inertial sensor on Node 3. Node 1 and Node 2 relay local detections directly to Node 3 over ESP-NOW, while Node 3 performs score fusion, priority selection, emergency alerting, and cloud telemetry publishing via EMQX MQTT.</p>
+                        </div>
+                        <div class="info-box">
+                            <h4>Supporting Rescue Teams</h4>
+                            <p>Rather than streaming raw unstructured feeds, the prototype computes a transparent, deterministic <strong>Weighted Activity Evidence Score</strong> per monitored node and highlights the highest-scoring active zone. On-site emergency LEDs and priority-selective active buzzers help teams localize attention while logging all live sessions to CSV files for post-incident review.</p>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- 3.2 Problem Statement -->
+                <article id="sec-problem" class="about-card">
+                    <div class="about-card-head">
+                        <h3>3.2 Problem Statement</h3>
+                        <span class="section-tag">Disaster Response Challenges</span>
+                    </div>
+                    <div class="about-grid-3">
+                        <div class="info-box">
+                            <h4>Post-Disaster Network Loss</h4>
+                            <p>Collapsed infrastructure often disrupts cellular and local Wi-Fi coverage inside damaged structures. ResQNet uses direct peer-to-peer ESP-NOW links from Node 1 and Node 2 to the Node 3 gateway so local sensing continues without requiring an indoor router.</p>
+                        </div>
+                        <div class="info-box">
+                            <h4>Zone Identification &amp; Assessment Delays</h4>
+                            <p>Manual floor-by-floor search across rubble takes critical time. Continuous node-wise telemetry provides immediate zone-level evidence indicators and MPU6050 disturbance triggers without waiting for manual sweeps.</p>
+                        </div>
+                        <div class="info-box">
+                            <h4>Need for Rescue Prioritization</h4>
+                            <p>When multiple cavities or rooms are monitored simultaneously, responders need a consistent order of inspection. ResQNet ranks online nodes by their smoothed Weighted Activity Evidence Score to designate a clear current priority.</p>
+                        </div>
+                    </div>
+                    <div class="callout-warning">
+                        <strong>Important Scope Disclaimer:</strong> ResQNet is an academic/research prototype designed to surface multi-sensor activity evidence. It <strong>does not guarantee survivor detection</strong> and <strong>does not replace trained rescue professionals</strong>, structural engineers, or certified life-detection equipment.
+                    </div>
+                </article>
+
+                <!-- 3.3 Complete Working Mechanism -->
+                <article id="sec-mechanism" class="about-card">
+                    <div class="about-card-head">
+                        <h3>3.3 Complete Working Mechanism</h3>
+                        <span class="section-tag">10-Step Operational Pipeline</span>
+                    </div>
+                    <div class="workflow-grid">
+                        <div class="workflow-step">
+                            <span class="step-num">01</span>
+                            <h4>MPU Disturbance Check</h4>
+                            <p>Node 3 samples the MPU6050 at 50 Hz (20 ms) for acceleration magnitude deviation from 1 g.</p>
+                        </div>
+                        <div class="workflow-step">
+                            <span class="step-num">02</span>
+                            <h4>Node Sensor Sampling</h4>
+                            <p>Nodes 1, 2, and 3 read PIR motion, SW-420 vibration, and INMP441 microphone peak values.</p>
+                        </div>
+                        <div class="workflow-step">
+                            <span class="step-num">03</span>
+                            <h4>ESP-NOW Transmission</h4>
+                            <p>Node 1 and Node 2 send sensor packets directly to Node 3 via ESP-NOW.</p>
+                        </div>
+                        <div class="workflow-step">
+                            <span class="step-num">04</span>
+                            <h4>Gateway Processing</h4>
+                            <p>Node 3 checks node timeouts (5000 ms) and normalizes binary sensor flags.</p>
+                        </div>
+                        <div class="workflow-step">
+                            <span class="step-num">05</span>
+                            <h4>Score Calculation</h4>
+                            <p>Every 500 ms, Node 3 computes raw weighted scores and updates the EMA-smoothed score.</p>
+                        </div>
+                        <div class="workflow-step">
+                            <span class="step-num">06</span>
+                            <h4>Priority Selection</h4>
+                            <p>Highest positive online score becomes rescue priority (tie-break: N1 → N2 → N3).</p>
+                        </div>
+                        <div class="workflow-step">
+                            <span class="step-num">07</span>
+                            <h4>MQTT Publishing</h4>
+                            <p>Node 3 publishes JSON telemetry over TLS to EMQX Cloud on topic <code>resqnet/live</code>.</p>
+                        </div>
+                        <div class="workflow-step">
+                            <span class="step-num">08</span>
+                            <h4>Live Dashboard Update</h4>
+                            <p>Node.js backend forwards payloads via Socket.IO to update cards, charts, and building twin.</p>
+                        </div>
+                        <div class="workflow-step">
+                            <span class="step-num">09</span>
+                            <h4>LED &amp; Buzzer Alerts</h4>
+                            <p>When emergency is active, LEDs illuminate and only the priority node buzzer sounds.</p>
+                        </div>
+                        <div class="workflow-step">
+                            <span class="step-num">10</span>
+                            <h4>Team Acknowledgement</h4>
+                            <p>Dashboard sends <code>ack</code> via <code>resqnet/control</code>; priority change or 8 min re-arms alert.</p>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- 3.4 Survivor Scoring and Rescue Priority -->
+                <article id="sec-scoring" class="about-card">
+                    <div class="about-card-head">
+                        <h3>3.4 Weighted Activity Evidence Score &amp; Rescue Priority</h3>
+                        <span class="section-tag">Verified Firmware Logic</span>
+                    </div>
+
+                    <p style="color: var(--text-soft); font-size: 13.5px; margin-bottom: 16px;">
+                        ResQNet evaluates a <strong>Weighted Activity Evidence Score</strong> (0 to 100) for each node. This score represents combined binary sensor evidence for prioritizing monitored nodes—it is <strong>not</strong> a survivor probability, percentage chance, AI prediction confidence, or survivor headcount.
+                    </p>
+
+                    <div class="about-grid-2">
+                        <div class="info-box">
+                            <h4>A. Weighted Raw Activity Score</h4>
+                            <ul>
+                                <li><strong>PIR motion detection (HC-SR501):</strong> 40 points (1 = detected, 0 = not detected)</li>
+                                <li><strong>SW-420 vibration detection:</strong> 30 points (active LOW digital output in firmware)</li>
+                                <li><strong>INMP441 sound detection:</strong> 30 points (<code>mic_peak &gt;= 25000</code> → 1, else 0; numerical peak threshold, NOT decibels)</li>
+                            </ul>
+                            <div class="formula-box">S_raw = (PIR × 40) + (Vibration × 30) + (Sound × 30) &nbsp;[Max = 100]</div>
+                        </div>
+
+                        <div class="info-box">
+                            <h4>B. Exponential Moving Average (EMA)</h4>
+                            <ul>
+                                <li><strong>EMA_ALPHA:</strong> 0.30 (current raw score weight)</li>
+                                <li><strong>Previous score weight:</strong> 0.70</li>
+                                <li><strong>Fusion update interval:</strong> 500 milliseconds · Initial score = 0</li>
+                                <li>Smoothing prevents abrupt jumps and stabilizes the displayed score against transient spikes.</li>
+                            </ul>
+                            <div class="formula-box">S_new = (0.30 × S_raw) + (0.70 × S_previous)</div>
+                        </div>
+                    </div>
+
+                    <div class="about-grid-3" style="margin-top: 16px;">
+                        <div class="info-box">
+                            <h4>C. Activity Classification</h4>
+                            <ul>
+                                <li><strong>HIGH:</strong> smoothed score <code>&gt;= 70</code></li>
+                                <li><strong>MEDIUM:</strong> smoothed score <code>&gt;= 30</code> and <code>&lt; 70</code></li>
+                                <li><strong>LOW:</strong> smoothed score <code>&lt; 30</code></li>
+                            </ul>
+                        </div>
+
+                        <div class="info-box">
+                            <h4>D. Node Online / Offline Rules</h4>
+                            <ul>
+                                <li><code>NODE_TIMEOUT = 5000 ms</code> (5 seconds) for Node 1 &amp; Node 2.</li>
+                                <li>Offline nodes are excluded from priority selection and their scores reset to <code>0</code>.</li>
+                                <li>Node 3 (gateway) is always considered in priority selection.</li>
+                            </ul>
+                        </div>
+
+                        <div class="info-box">
+                            <h4>E. Priority &amp; Tie-Breaking</h4>
+                            <ul>
+                                <li>Online node with highest positive smoothed score becomes priority.</li>
+                                <li>If all scores are <code>0</code>, priority = <code>NONE</code>.</li>
+                                <li>Tie-breaking comparison order favours: <strong>N1 → N2 → N3</strong>.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="info-box" style="margin-top: 16px;">
+                        <h4>F. MPU6050 Emergency Detection (Separate from 0–100 Score)</h4>
+                        <p>
+                            <strong>Important:</strong> The MPU6050 contributes <strong>0 points</strong> to the Weighted Activity Evidence Score. Instead, it continuously monitors structural disturbance at Node 3 using acceleration magnitude deviation from <code>1 g</code>:
+                            <code>MPU_EVENT_THRESHOLD_G = 0.25</code>, sampling interval = <code>20 ms</code> (<code>50 Hz</code>), rolling detection window = <code>50 samples</code> (<code>1 second</code>), required threshold crossings = <code>8</code>. When triggered, emergency mode latches until manually cleared from the dashboard.
+                        </p>
+                    </div>
+
+                    <!-- Interactive Educational Scoring Calculator -->
+                    <div class="calc-shell" id="scoringCalculator">
+                        <div class="calc-banner">
+                            <div>
+                                <h4 style="font-size: 15px; font-family: var(--font-display);">Interactive Weighted Activity Evidence Score Calculator</h4>
+                                <p class="muted" style="font-size: 11.5px;">
+                                    Frontend-only educational demonstration using the exact Node 3 firmware constants. Actual live scores come exclusively from your hardware &amp; Node 3 firmware.
+                                </p>
+                            </div>
+                            <span class="illustrative-pill">ILLUSTRATIVE DEMO ONLY</span>
+                        </div>
+
+                        <div class="calc-nodes-grid" id="calcNodesGrid">
+                            <!-- Populated by about-calculator.js -->
+                        </div>
+
+                        <div class="calc-summary-bar">
+                            <div>
+                                <span class="muted" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px;">Illustrative Resulting Priority</span>
+                                <h3 id="calcPriorityWinner" style="font-family: var(--font-display); font-size: 20px; color: #fbbf24;">N1 (Score: 70.00)</h3>
+                                <p id="calcPriorityReason" class="muted" style="font-size: 12px;">Comparing online smoothed scores in order N1 → N2 → N3.</p>
+                            </div>
+                            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                                <button type="button" id="calcStepEmaBtn" class="secondary-btn">Advance +1 EMA Step (500 ms)</button>
+                                <button type="button" id="calcResetBtn" class="scenario-btn">Reset Illustrative Example</button>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- 3.5 Sensors and Hardware -->
+                <article id="sec-hardware" class="about-card">
+                    <div class="about-card-head">
+                        <h3>3.5 Sensors &amp; Hardware Components</h3>
+                        <span class="section-tag">8 Verified System Components</span>
+                    </div>
+                    <p class="muted" style="margin-bottom: 14px;">
+                        Note: Exact GPIO pin assignments are defined inside the Node 1, Node 2, and Node 3 Arduino (<code>.ino</code>) sketches (not stored inside this dashboard repository) and are intentionally omitted here rather than guessed.
+                    </p>
+                    <div class="hw-grid">
+                        <div class="hw-card">
+                            <div class="hw-svg-box">
+                                <svg width="64" height="48" viewBox="0 0 64 48" fill="none">
+                                    <rect x="12" y="6" width="40" height="36" rx="4" fill="#17253d" stroke="#22d3ee" stroke-width="1.8"/>
+                                    <rect x="22" y="14" width="20" height="20" rx="2" fill="#0d1627" stroke="#64748b"/>
+                                    <path d="M18 2v4M26 2v4M34 2v4M42 2v4M18 42v4M26 42v4M34 42v4M42 42v4" stroke="#94a3b8" stroke-width="2"/>
+                                </svg>
+                            </div>
+                            <h4>ESP32 Microcontroller</h4>
+                            <p class="hw-meta"><strong>Role:</strong> Processing &amp; wireless controller.<br><strong>Installed:</strong> Nodes 1, 2, and 3.<br><strong>Contribution:</strong> Samples sensors, runs ESP-NOW mesh; Node 3 runs EMA scoring, Wi-Fi, and MQTT.</p>
+                        </div>
+
+                        <div class="hw-card">
+                            <div class="hw-svg-box">
+                                <svg width="64" height="48" viewBox="0 0 64 48" fill="none">
+                                    <rect x="14" y="10" width="36" height="28" rx="4" fill="#17253d" stroke="#10b981" stroke-width="1.8"/>
+                                    <rect x="26" y="18" width="12" height="12" fill="#0d1627" stroke="#10b981"/>
+                                    <path d="M10 24h6M48 24h6M32 6v6M32 36v6" stroke="#34d399" stroke-width="1.8"/>
+                                </svg>
+                            </div>
+                            <h4>MPU6050-Compatible Module</h4>
+                            <p class="hw-meta"><strong>Measures:</strong> 3-axis acceleration &amp; gyroscope (deviation from 1 g).<br><strong>Installed:</strong> Node 3 Gateway.<br><strong>Contribution:</strong> Detects physical disturbances (≥ 0.25 g across 8/50 samples at 50 Hz) to trigger emergency mode.</p>
+                        </div>
+
+                        <div class="hw-card">
+                            <div class="hw-svg-box">
+                                <svg width="64" height="48" viewBox="0 0 64 48" fill="none">
+                                    <rect x="14" y="22" width="36" height="16" rx="3" fill="#17253d" stroke="#22d3ee" stroke-width="1.6"/>
+                                    <path d="M20 22a12 12 0 0 1 24 0" fill="#22d3ee" fill-opacity="0.22" stroke="#22d3ee" stroke-width="1.6"/>
+                                </svg>
+                            </div>
+                            <h4>HC-SR501 PIR Sensor</h4>
+                            <p class="hw-meta"><strong>Measures:</strong> Passive infrared motion indication.<br><strong>Installed:</strong> Nodes 1, 2, and 3.<br><strong>Contribution:</strong> Highest weight (40 pts) in Weighted Activity Evidence Score when motion is detected.</p>
+                        </div>
+
+                        <div class="hw-card">
+                            <div class="hw-svg-box">
+                                <svg width="64" height="48" viewBox="0 0 64 48" fill="none">
+                                    <rect x="12" y="14" width="40" height="20" rx="3" fill="#17253d" stroke="#a78bfa" stroke-width="1.6"/>
+                                    <circle cx="24" cy="24" r="5" fill="#0d1627" stroke="#a78bfa" stroke-width="1.6"/>
+                                    <path d="M34 24h12" stroke="#a78bfa" stroke-width="2" stroke-dasharray="2 2"/>
+                                </svg>
+                            </div>
+                            <h4>SW-420 Vibration Sensor</h4>
+                            <p class="hw-meta"><strong>Measures:</strong> Digital mechanical vibration (active LOW in firmware).<br><strong>Installed:</strong> Nodes 1, 2, and 3.<br><strong>Contribution:</strong> Adds 30 pts to raw score upon tapping or structural vibration.</p>
+                        </div>
+
+                        <div class="hw-card">
+                            <div class="hw-svg-box">
+                                <svg width="64" height="48" viewBox="0 0 64 48" fill="none">
+                                    <rect x="18" y="10" width="28" height="28" rx="4" fill="#17253d" stroke="#3b82f6" stroke-width="1.6"/>
+                                    <circle cx="32" cy="24" r="6" fill="#0d1627" stroke="#60a5fa" stroke-width="1.8"/>
+                                    <circle cx="32" cy="24" r="2" fill="#60a5fa"/>
+                                </svg>
+                            </div>
+                            <h4>INMP441 Digital Microphone</h4>
+                            <p class="hw-meta"><strong>Measures:</strong> Numerical signal peak (NOT calibrated decibels; threshold ≥ 25000).<br><strong>Installed:</strong> Nodes 1, 2, and 3.<br><strong>Contribution:</strong> Adds 30 pts when peak meets threshold; does not perform speech recognition.</p>
+                        </div>
+
+                        <div class="hw-card">
+                            <div class="hw-svg-box">
+                                <svg width="64" height="48" viewBox="0 0 64 48" fill="none">
+                                    <rect x="12" y="10" width="40" height="28" rx="3" fill="#17253d" stroke="#22d3ee" stroke-width="1.6"/>
+                                    <rect x="17" y="15" width="30" height="16" rx="2" fill="#061224" stroke="#38bdf8"/>
+                                    <path d="M21 21h14M21 25h22" stroke="#22d3ee" stroke-width="1.6"/>
+                                </svg>
+                            </div>
+                            <h4>OLED Local Display</h4>
+                            <p class="hw-meta"><strong>Function:</strong> Local status readout.<br><strong>Installed:</strong> Node 3 Gateway.<br><strong>Contribution:</strong> Displays local telemetry, priority, and connectivity status directly at the gateway.</p>
+                        </div>
+
+                        <div class="hw-card">
+                            <div class="hw-svg-box">
+                                <svg width="64" height="48" viewBox="0 0 64 48" fill="none">
+                                    <path d="M24 28a8 8 0 0 1 16 0v4H24v-4z" fill="#ef4444" fill-opacity="0.3" stroke="#ef4444" stroke-width="1.8"/>
+                                    <path d="M28 32v10M36 32v10" stroke="#94a3b8" stroke-width="2"/>
+                                    <path d="M32 10v4M18 18l3 3M46 18l-3 3" stroke="#fca5a5" stroke-width="1.8"/>
+                                </svg>
+                            </div>
+                            <h4>Emergency LEDs</h4>
+                            <p class="hw-meta"><strong>Function:</strong> Visual emergency &amp; zone indication.<br><strong>Installed:</strong> Node hardware zones.<br><strong>Contribution:</strong> Illuminates during active emergency mode until cleared.</p>
+                        </div>
+
+                        <div class="hw-card">
+                            <div class="hw-svg-box">
+                                <svg width="64" height="48" viewBox="0 0 64 48" fill="none">
+                                    <circle cx="32" cy="24" r="13" fill="#17253d" stroke="#f59e0b" stroke-width="1.8"/>
+                                    <circle cx="32" cy="24" r="4" fill="#fbbf24"/>
+                                    <path d="M48 16a12 12 0 0 1 0 16M52 12a18 18 0 0 1 0 24" stroke="#fbbf24" stroke-width="1.6" stroke-linecap="round"/>
+                                </svg>
+                            </div>
+                            <h4>Active Buzzers</h4>
+                            <p class="hw-meta"><strong>Function:</strong> Priority-based audible alert.<br><strong>Installed:</strong> Monitored node hardware.<br><strong>Contribution:</strong> Only the active priority node sounds while emergency is unacknowledged.</p>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- 3.6 Communication Architecture -->
+                <article id="sec-comms" class="about-card">
+                    <div class="about-card-head">
+                        <h3>3.6 Communication Architecture</h3>
+                        <span class="section-tag">ESP-NOW + EMQX MQTT</span>
+                    </div>
+                    <div class="about-grid-2">
+                        <div class="info-box">
+                            <h4>ESP-NOW (Local Inter-Node Mesh)</h4>
+                            <p>Node 1 and Node 2 communicate directly with Node 3 using Espressif's connectionless ESP-NOW protocol. Because ESP-NOW works peer-to-peer between ESP32 radios without needing a router or internet link, leaf nodes keep reporting local activity even if building Wi-Fi infrastructure is damaged.</p>
+                        </div>
+                        <div class="info-box">
+                            <h4>MQTT via EMQX + Socket.IO Bridge</h4>
+                            <p>Node 3 connects over Wi-Fi + TLS (port 8883) to the EMQX Cloud broker and publishes live telemetry on <code>resqnet/live</code> while subscribing to operator commands on <code>resqnet/control</code>. The Node.js backend processes incoming JSON, logs CSV sessions, and emits real-time <code>sensorData</code>, <code>emergencyState</code>, and <code>recordingStatus</code> events over Socket.IO.</p>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- 3.7 Emergency Workflow -->
+                <article id="sec-emergency" class="about-card">
+                    <div class="about-card-head">
+                        <h3>3.7 Emergency Workflow Sequence</h3>
+                        <span class="section-tag">Interactive 10-Stage State Flow</span>
+                    </div>
+                    <div class="seq-controls">
+                        <button type="button" id="seqPlayBtn" class="secondary-btn">▶ Animate Emergency Sequence</button>
+                        <button type="button" id="seqNextBtn" class="scenario-btn">Step Forward →</button>
+                        <button type="button" id="seqResetBtn" class="scenario-btn">Reset to Standby</button>
+                    </div>
+                    <div class="seq-grid" id="emergencySeqGrid">
+                        <div class="seq-node active" data-seq="0"><h5>1. Standby</h5><p>50 Hz MPU monitoring active; scores update every 500 ms.</p></div>
+                        <div class="seq-node" data-seq="1"><h5>2. Disturbance</h5><p>8 crossings ≥ 0.25 g within 50-sample (1 s) window.</p></div>
+                        <div class="seq-node" data-seq="2"><h5>3. Activation</h5><p>Emergency latches ON (MPU auto or dashboard manual).</p></div>
+                        <div class="seq-node" data-seq="3"><h5>4. LEDs Active</h5><p>Emergency indicator LEDs illuminate; auto CSV logging starts.</p></div>
+                        <div class="seq-node" data-seq="4"><h5>5. Score Fusion</h5><p>Online node scores smoothed via EMA (α = 0.30).</p></div>
+                        <div class="seq-node" data-seq="5"><h5>6. Priority Pick</h5><p>Highest positive node selected (tie: N1 → N2 → N3).</p></div>
+                        <div class="seq-node" data-seq="6"><h5>7. Priority Buzzer</h5><p>Only the active priority node sounds its buzzer.</p></div>
+                        <div class="seq-node" data-seq="7"><h5>8. Team OK (Ack)</h5><p>Dashboard sends <code>ack</code>; silences buzzer for that priority.</p></div>
+                        <div class="seq-node" data-seq="8"><h5>9. Shift / Reminder</h5><p>Priority change or 8-min timer re-arms the buzzer.</p></div>
+                        <div class="seq-node" data-seq="9"><h5>10. Clear Mode</h5><p>Manual clear resets emergency latch and MPU window.</p></div>
+                    </div>
+                </article>
+
+                <!-- 3.8 Software Stack -->
+                <article id="sec-stack" class="about-card">
+                    <div class="about-card-head">
+                        <h3>3.8 Verified Software &amp; Technology Stack</h3>
+                        <span class="section-tag">15 Verified Tools</span>
+                    </div>
+                    <div class="stack-grid">
+                        <div class="stack-card"><strong>Arduino IDE</strong><span>Firmware authoring &amp; flashing for ESP32 nodes</span></div>
+                        <div class="stack-card"><strong>C / C++</strong><span>Embedded sensor &amp; scoring firmware language</span></div>
+                        <div class="stack-card"><strong>ESP32</strong><span>Dual-core wireless MCU platform across N1–N3</span></div>
+                        <div class="stack-card"><strong>ESP-NOW</strong><span>Low-latency peer-to-peer local node link</span></div>
+                        <div class="stack-card"><strong>Wi-Fi</strong><span>Gateway uplink from Node 3 to cloud broker</span></div>
+                        <div class="stack-card"><strong>MQTT</strong><span>Lightweight pub/sub telemetry &amp; control protocol</span></div>
+                        <div class="stack-card"><strong>EMQX</strong><span>Cloud MQTT broker (TLS port 8883)</span></div>
+                        <div class="stack-card"><strong>Node.js</strong><span>Backend runtime (server.js)</span></div>
+                        <div class="stack-card"><strong>Express.js</strong><span>REST endpoints &amp; static dashboard hosting</span></div>
+                        <div class="stack-card"><strong>Socket.IO</strong><span>Real-time bidirectional browser telemetry</span></div>
+                        <div class="stack-card"><strong>HTML</strong><span>Semantic command-centre structure</span></div>
+                        <div class="stack-card"><strong>CSS</strong><span>Dark aerospace styling &amp; responsive grid</span></div>
+                        <div class="stack-card"><strong>JavaScript</strong><span>Live dashboard, twin &amp; calculator logic</span></div>
+                        <div class="stack-card"><strong>Chart.js</strong><span>Live multi-node score time-series chart</span></div>
+                        <div class="stack-card"><strong>VS Code</strong><span>Development environment for web &amp; backend</span></div>
+                    </div>
+                </article>
+
+                <!-- 3.9 Project Architecture -->
+                <article id="sec-arch" class="about-card">
+                    <div class="about-card-head">
+                        <h3>3.9 End-to-End Project Architecture</h3>
+                        <span class="section-tag">Hardware to Dashboard</span>
+                    </div>
+                    <div class="formula-box" style="line-height: 1.75; color: #cbd5e1;">
+Node 1 sensors (PIR + SW-420 + INMP441) ──▶ ESP32 Node 1 ──┐<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├──▶ ESP-NOW ──▶ Node 3 Gateway (+ Local PIR, SW-420, INMP441, MPU6050, OLED, LED, Buzzer)<br>
+Node 2 sensors (PIR + SW-420 + INMP441) ──▶ ESP32 Node 2 ──┘<br>
+<br>
+Node 3 Gateway ──▶ Wi-Fi (TLS) ──▶ EMQX MQTT Broker (resqnet/live &amp; resqnet/control) ──▶ Node.js / Express Backend ──▶ Socket.IO ──▶ Web Command Dashboard
+                    </div>
+                </article>
+
+                <!-- 3.10 Limitations and Future Scope -->
+                <article id="sec-limits" class="about-card">
+                    <div class="about-card-head">
+                        <h3>3.10 Prototype Limitations &amp; Future Scope</h3>
+                        <span class="section-tag">Honest Engineering Assessment</span>
+                    </div>
+                    <div class="about-grid-2">
+                        <div class="info-box">
+                            <h4>Current Prototype Limitations</h4>
+                            <ul>
+                                <li><strong>Sensor Calibration:</strong> Raw PIR, SW-420, and INMP441 thresholds (<code>MIC_THRESHOLD = 25000</code>) require site-specific tuning.</li>
+                                <li><strong>False Positives &amp; Environmental Noise:</strong> Falling debris, responder footsteps, rain, or ambient machinery can trigger motion, vibration, or peak sound thresholds.</li>
+                                <li><strong>Threshold-Based Logic:</strong> Current scoring uses fixed binary thresholds and linear EMA weights rather than spectral or pattern classification.</li>
+                                <li><strong>Validation Required:</strong> Tested as a bench/academic prototype; requires rigorous field validation in realistic collapsed-structure environments.</li>
+                            </ul>
+                        </div>
+                        <div class="info-box">
+                            <h4>Future Research &amp; Engineering Scope</h4>
+                            <ul>
+                                <li><strong>Scaling Nodes:</strong> Expanding beyond 3 nodes with multi-hop ESP-NOW routing or LoRa backhaul.</li>
+                                <li><strong>Improved Sensor Fusion:</strong> Incorporating adaptive noise floors, CO₂/thermal sensing, and confidence intervals.</li>
+                                <li><strong>AI-Based Classification (Future):</strong> Training acoustic/vibration anomaly classifiers on recorded CSV sessions to distinguish human tapping/calls from ambient rubble noise.</li>
+                                <li><strong>Backend Auth &amp; Persistence:</strong> Adding role-based server authentication and database session archives.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </article>
+            </div>
+
+            <!-- ====================================================
+                 VIEW 4: SYSTEM ARCHITECTURE & LIVE PACKET INSPECTOR
+                 ==================================================== -->
+            <div id="view-architecture" class="view-panel">
+                <div class="arch-diagram-card">
+                    <div class="about-card-head">
+                        <h3>Live System Architecture &amp; Data Flow</h3>
+                        <span class="section-tag">Preserved Backend Contracts</span>
+                    </div>
+                    <svg viewBox="0 0 960 290" width="100%" style="max-height: 290px;" role="img" aria-label="ResQNet system architecture diagram">
+                        <defs>
+                            <marker id="arrowCyan" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+                                <path d="M0,0 L8,4 L0,8 Z" fill="#22d3ee"/>
+                            </marker>
+                            <marker id="arrowGreen" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+                                <path d="M0,0 L8,4 L0,8 Z" fill="#10b981"/>
+                            </marker>
+                        </defs>
+                        <!-- Node 1 & Node 2 -->
+                        <rect x="20" y="25" width="190" height="92" rx="10" fill="#0b1324" stroke="#22d3ee" stroke-width="1.5"/>
+                        <text x="36" y="50" fill="#22d3ee" font-size="12" font-weight="700">ESP32 NODE 1 (Zone 01)</text>
+                        <text x="36" y="70" fill="#94a3b8" font-size="10.5">PIR · SW-420 · INMP441</text>
+                        <text x="36" y="88" fill="#94a3b8" font-size="10.5">LED · Active Buzzer</text>
+
+                        <rect x="20" y="165" width="190" height="92" rx="10" fill="#0b1324" stroke="#a78bfa" stroke-width="1.5"/>
+                        <text x="36" y="190" fill="#a78bfa" font-size="12" font-weight="700">ESP32 NODE 2 (Zone 02)</text>
+                        <text x="36" y="210" fill="#94a3b8" font-size="10.5">PIR · SW-420 · INMP441</text>
+                        <text x="36" y="228" fill="#94a3b8" font-size="10.5">LED · Active Buzzer</text>
+
+                        <!-- ESP-NOW arrows -->
+                        <path d="M210 70 L285 115" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrowCyan)"/>
+                        <path d="M210 210 L285 165" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrowCyan)"/>
+                        <text x="242" y="145" text-anchor="middle" fill="#22d3ee" font-size="10" font-weight="700">ESP-NOW</text>
+
+                        <!-- Node 3 Gateway -->
+                        <rect x="290" y="55" width="215" height="175" rx="12" fill="#0f1d36" stroke="#10b981" stroke-width="1.8"/>
+                        <text x="308" y="80" fill="#34d399" font-size="12" font-weight="700">NODE 3 GATEWAY</text>
+                        <text x="308" y="100" fill="#cbd5e1" font-size="10.5">• Local PIR, SW-420, INMP441</text>
+                        <text x="308" y="118" fill="#cbd5e1" font-size="10.5">• MPU6050 (50 Hz event check)</text>
+                        <text x="308" y="136" fill="#cbd5e1" font-size="10.5">• EMA Scoring (500 ms fusion)</text>
+                        <text x="308" y="154" fill="#cbd5e1" font-size="10.5">• Priority &amp; 8-min reminder</text>
+                        <text x="308" y="172" fill="#cbd5e1" font-size="10.5">• OLED · LED · Active Buzzer</text>
+                        <text x="308" y="196" fill="#6ee7b7" font-size="10" font-family="JetBrains Mono, monospace">Wi-Fi TLS :8883</text>
+
+                        <!-- MQTT -->
+                        <path d="M505 142 L575 142" stroke="#10b981" stroke-width="2" marker-end="url(#arrowGreen)"/>
+                        <rect x="580" y="85" width="150" height="114" rx="10" fill="#0b1324" stroke="#3b82f6" stroke-width="1.5"/>
+                        <text x="596" y="112" fill="#60a5fa" font-size="12" font-weight="700">EMQX BROKER</text>
+                        <text x="596" y="134" fill="#cbd5e1" font-size="10.5" font-family="JetBrains Mono, monospace">resqnet/live</text>
+                        <text x="596" y="154" fill="#cbd5e1" font-size="10.5" font-family="JetBrains Mono, monospace">resqnet/control</text>
+                        <text x="596" y="176" fill="#94a3b8" font-size="10">QoS 1 · TLS</text>
+
+                        <!-- Node.js + Socket.IO -->
+                        <path d="M730 142 L785 142" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrowCyan)"/>
+                        <rect x="790" y="70" width="150" height="144" rx="10" fill="#0b1324" stroke="#a78bfa" stroke-width="1.5"/>
+                        <text x="805" y="96" fill="#c4b5fd" font-size="12" font-weight="700">NODE.JS + UI</text>
+                        <text x="805" y="118" fill="#cbd5e1" font-size="10.5">Express REST API</text>
+                        <text x="805" y="136" fill="#cbd5e1" font-size="10.5">CSV Auto Logger</text>
+                        <text x="805" y="154" fill="#cbd5e1" font-size="10.5">Socket.IO Events</text>
+                        <text x="805" y="174" fill="#22d3ee" font-size="10" font-family="JetBrains Mono, monospace">sensorData</text>
+                        <text x="805" y="190" fill="#22d3ee" font-size="10" font-family="JetBrains Mono, monospace">emergencyState</text>
+                    </svg>
+                </div>
+
+                <div class="about-grid-2">
+                    <div class="about-card" style="margin-bottom: 0;">
+                        <div class="about-card-head">
+                            <h3>Preserved Backend API &amp; Socket Contracts</h3>
+                            <span class="section-tag">Read-Only Verified</span>
+                        </div>
+                        <table class="api-table">
+                            <thead>
+                                <tr>
+                                    <th>Method / Event</th>
+                                    <th>Path / Topic</th>
+                                    <th>Purpose</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td><span class="method-pill">MQTT SUB</span></td><td class="mono">resqnet/live</td><td>Live JSON telemetry from Node 3</td></tr>
+                                <tr><td><span class="method-pill">MQTT PUB</span></td><td class="mono">resqnet/control</td><td><code>activate</code>, <code>ack</code>, <code>clear</code> commands</td></tr>
+                                <tr><td><span class="method-pill">POST</span></td><td class="mono">/api/emergency/activate</td><td>Manual emergency activation</td></tr>
+                                <tr><td><span class="method-pill">POST</span></td><td class="mono">/api/emergency/ack</td><td>Acknowledge current priority (N1/N2/N3)</td></tr>
+                                <tr><td><span class="method-pill">POST</span></td><td class="mono">/api/emergency/clear</td><td>Clear latched emergency state</td></tr>
+                                <tr><td><span class="method-pill">POST</span></td><td class="mono">/session/start | /stop</span><td>Manual CSV session recording</td></tr>
+                                <tr><td><span class="method-pill">GET</span></td><td class="mono">/api/state | /health</td><td>Snapshot state &amp; MQTT health check</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="about-card" style="margin-bottom: 0;">
+                        <div class="about-card-head">
+                            <h3>Live Socket.IO Payload Inspector</h3>
+                            <span id="packetTimestamp" class="section-tag">Awaiting Packet</span>
+                        </div>
+                        <p class="muted" style="font-size: 12px; margin-bottom: 12px;">
+                            Displays the exact last raw JSON payload received on Socket.IO event <code>sensorData</code> (never synthetic data).
+                        </p>
+                        <pre id="livePacketJson" class="json-inspector">Waiting for live MQTT telemetry via Socket.IO...</pre>
+                    </div>
+                </div>
+            </div>
+
+            <footer>
+                <span>ResQNet · AIoT-Based Fault-Tolerant Network for Disaster Survivor Detection and Rescue</span>
+                <span>MQTT Topics: <code class="mono">resqnet/live</code> · <code class="mono">resqnet/control</code></span>
+            </footer>
+
+        </main>
+    </div>
+
+    <script src="script.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/navigation.js"></script>
+    <script src="js/building-sim.js"></script>
+    <script src="js/about-calculator.js"></script>
+</body>
+</html>
